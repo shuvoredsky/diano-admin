@@ -343,3 +343,22 @@
 
 
 
+
+
+---
+
+## Deep Categories, Security Hardening & Storefront Sections (Completed 2026-11-30)
+- **Part 0 — Security & Partial Upload Hardening:**
+  - Hardened `/uploads/[...path]` BFF proxy (`src/app/uploads/[...path]/route.ts`) against path traversal (`..`, encoded `%2e%2e` / `%252e%252e`, backslashes, absolute paths, arbitrary URL fetches), enforced GET-only, origin-locked to `BACKEND_API_URL/uploads/`, safe MIME allowlist passthrough with `X-Content-Type-Options: nosniff` and `CSP: default-src 'none'`. Added unit tests (`tests/unit/uploads-proxy-route.test.ts`).
+  - Added partial image upload failure recovery in `ProductForm` (`src/features/products/components/form/product-form.tsx`): preserves `createdProductId`, shows retry banner, retries only failed images without creating duplicate products. Added unit test (`tests/unit/catalog/product-create-partial-upload.test.tsx`).
+- **Part 2 — Unlimited-Depth Categories Tree (`4083e1b`):**
+  - Recursive tree view with dynamic indentation, Expand All / Collapse All, `Level {depth}` badges, breadcrumb paths in edit modal, and cycle-preventing parent/reassign selectors disabling self + all recursive descendants.
+- **Part 3 — Product Form Cascading Category Selector & Sections Multi-Select (`90945f9`):**
+  - `CascadingCategorySelector` supports arbitrary depth, optional deeper levels, breadcrumb path display, automatic child clearing on parent change, and edit-mode path preloading.
+  - `ProductSectionsSelector` adds searchable multi-select for `sectionIds`, gated by `section:read`.
+- **Part 4 — Storefront Sections Management (`/admin/sections`, `316681e`, `0e0b39f`, `4df83e3`):**
+  - Tree view, create/edit modal with Asia/Dhaka schedule validation (`endsAt > startsAt`), `"Order 1 appears first on storefront"` helper text, sibling reorder via `PATCH /admin/sections/reorder`, active toggle, delete via `ConfirmDialog`, and `SectionProductsModal` (assign/remove/reorder products).
+  - Sidebar navigation entry under Marketing gated by `section:read` / `section:manage`.
+- **Part 5 — Verification & Docs:**
+  - Added unit tests (`tests/unit/sections/sections-management.test.tsx`, `tests/unit/catalog/cascading-category-and-sections.test.tsx`) and Playwright E2E (`tests/e2e/sections-flow.spec.ts`).
+  - Appended BG-28 resolution & BG-33 gap to `docs/BACKEND_GAPS.md`.

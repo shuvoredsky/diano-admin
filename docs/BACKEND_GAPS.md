@@ -69,3 +69,13 @@
 | **SEO Meta** | **YES** ✅ | `GET/PATCH /api/v1/settings/seo_defaults`<br>Per-page `metaTitle`, `metaDescription`, `ogImage` | Title templates and OG sharing assets. |
 | **Notification / Email Templates** | **NO** ❌ | None (`BG-30`) | Outbox and delivery retry only (`/admin/notifications`). |
 | **Media Library / Central Upload** | **NO** ❌ | None (`BG-29`) | Uploads are scoped strictly to specific entity routes. |
+
+
+---
+
+## 4. Deep Categories & Storefront Sections Sync (2026-11-30)
+
+| # | Feature / Screen Affected | Status / Open Gap | Frontend Handling Strategy |
+| :--- | :--- | :--- | :--- |
+| **BG-28 (Update)** | **Storefront Merchandising Sections** (`/admin/sections`) | **RESOLVED IN BACKEND** ✅ (`diano-server` commits `6d8cda6`, `918137b`, `6c54c27`, `1b37793`): Full `/api/v1/admin/sections` CRUD, reorder (`PATCH /reorder`), toggle (`PATCH /:id/toggle`), and product assignment/reorder/removal endpoints mounted with `section:read` / `section:manage`. | Implemented `/admin/sections` management page and Product Form `sectionIds` multi-select. |
+| **BG-33** | **Admin Section Assigned Products Query & Product Detail `sectionIds`** (`/admin/sections`, `/admin/products/:id/edit`) | **OPEN:** `GET /api/v1/admin/sections/:id` returns `_count.products` but no `GET /api/v1/admin/sections/:id/products` endpoint exists to list products of inactive/scheduled sections (only `GET /api/v1/public/sections/:slug/products` exists for active in-schedule sections). Additionally, `GET /api/v1/products/admin/:id` does not yet return `sectionIds` on edit payload. | Frontend fetches active section products via `GET /api/v1/public/sections/:slug/products`, shows an honest notice for inactive/scheduled sections while allowing assign/reorder/remove, and preloads `sectionIds` defensively if present on `AdminProductDto`. |
