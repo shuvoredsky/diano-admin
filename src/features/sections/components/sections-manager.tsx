@@ -12,6 +12,7 @@ import { PERMISSIONS } from '@/constants/permissions';
 import {
   useAdminSectionsQuery,
   useDeleteSectionMutation,
+  useReorderSectionsMutation,
   useToggleSectionMutation,
 } from '../hooks/use-sections-queries';
 import type { SectionItem } from '../types/sections.types';
@@ -48,6 +49,7 @@ export function SectionsManager() {
   const { data: sectionsTree = [], isLoading, isError, error, refetch } = useAdminSectionsQuery();
   const toggleMutation = useToggleSectionMutation();
   const deleteMutation = useDeleteSectionMutation();
+  const reorderMutation = useReorderSectionsMutation();
 
   const flatSections = useMemo(() => flattenSectionTree(sectionsTree), [sectionsTree]);
   const filteredTree = useMemo(
@@ -71,6 +73,28 @@ export function SectionsManager() {
     setEditingSection(null);
     setParentSection(parent);
     setIsFormOpen(true);
+  };
+
+  const handleReorderSibling = (
+    siblings: SectionItem[],
+    index: number,
+    direction: 'up' | 'down'
+  ) => {
+    const swapIndex = direction === 'up' ? index - 1 : index + 1;
+    if (swapIndex < 0 || swapIndex >= siblings.length) return;
+
+    const reordered = [...siblings];
+    const [moved] = reordered.splice(index, 1);
+    if (!moved) return;
+    reordered.splice(swapIndex, 0, moved);
+
+    const payload = reordered.map((item, idx) => ({
+      id: item.id,
+      displayOrder: idx + 1,
+      parentId: item.parentId ?? null,
+    }));
+
+    reorderMutation.mutate(payload);
   };
 
   return (
@@ -152,6 +176,7 @@ export function SectionsManager() {
           onAddSubSection={handleAddSub}
           onDelete={(sec) => setDeletingSection(sec)}
           onToggleStatus={(sec) => toggleMutation.mutate(sec.id)}
+          onReorderSibling={handleReorderSibling}
         />
       )}
 
