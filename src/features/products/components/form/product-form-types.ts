@@ -19,6 +19,7 @@ export interface ProductFormData {
   shortDescription?: string;
   categoryId: string;
   subcategoryId?: string;
+  sectionIds: string[];
   videoUrl?: string;
   inventoryType: InventoryType;
   freeShipping: boolean;

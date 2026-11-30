@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { FormField } from '@/components/forms/form-field';
 import { RichTextEditor } from '@/components/forms/rich-text-editor';
 import { Input } from '@/components/ui/input';
 import { useCategoriesQuery } from '@/features/categories';
 import type { ProductFormData } from './product-form-types';
+import { CascadingCategorySelector } from './cascading-category-selector';
+import { ProductSectionsSelector } from './product-sections-selector';
 
 export interface ProductBasicSectionProps {
   form: UseFormReturn<ProductFormData>;
@@ -23,15 +24,10 @@ export function ProductBasicSection({ form }: ProductBasicSectionProps) {
   const { data: categories = [] } = useCategoriesQuery();
 
   const selectedCategoryId = watch('categoryId');
+  const selectedSubcategoryId = watch('subcategoryId') || '';
+  const selectedSectionIds = watch('sectionIds') || [];
   const shortDescription = watch('shortDescription') || '';
   const description = watch('description') || '';
-
-  // Filter subcategories from selected root category
-  const subcategories = useMemo(() => {
-    if (!selectedCategoryId) return [];
-    const root = categories.find(c => c.id === selectedCategoryId);
-    return root?.children || [];
-  }, [categories, selectedCategoryId]);
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nameVal = e.target.value;
@@ -87,56 +83,19 @@ export function ProductBasicSection({ form }: ProductBasicSectionProps) {
         </FormField>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {/* Category */}
-        <FormField
-          label="Category"
-          htmlFor="categoryId"
-          required
-          error={errors.categoryId?.message}
-        >
-          <select
-            id="categoryId"
-            {...register('categoryId', {
-              onChange: () => {
-                // Reset subcategory when category changes
-                setValue('subcategoryId', '');
-              },
-            })}
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground transition-colors hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          >
-            <option value="">Select Category</option>
-            {categories.map(cat => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
-        </FormField>
+      {/* Cascading Category Selector (any depth, every level optional) */}
+      <CascadingCategorySelector
+        categories={categories}
+        selectedCategoryId={selectedCategoryId}
+        legacySubcategoryId={selectedSubcategoryId}
+        error={errors.categoryId?.message}
+        onChange={({ categoryId, subcategoryId }) => {
+          setValue('categoryId', categoryId, { shouldValidate: true, shouldDirty: true });
+          setValue('subcategoryId', subcategoryId, { shouldValidate: true, shouldDirty: true });
+        }}
+      />
 
-        {/* Subcategory */}
-        <FormField
-          label="Subcategory (Optional)"
-          htmlFor="subcategoryId"
-          error={errors.subcategoryId?.message}
-        >
-          <select
-            id="subcategoryId"
-            disabled={subcategories.length === 0}
-            {...register('subcategoryId')}
-            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground transition-colors hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
-          >
-            <option value="">
-              {subcategories.length === 0 ? 'No subcategories available' : 'Select Subcategory'}
-            </option>
-            {subcategories.map(sub => (
-              <option key={sub.id} value={sub.id}>
-                {sub.name}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* Inventory Type */}
         <FormField
           label="Inventory Type"
@@ -153,6 +112,14 @@ export function ProductBasicSection({ form }: ProductBasicSectionProps) {
             <option value="MADE_TO_ORDER">Made to Order</option>
           </select>
         </FormField>
+
+        {/* Storefront Sections (permission-gated) */}
+        <ProductSectionsSelector
+          selectedIds={selectedSectionIds}
+          onChange={(nextIds) =>
+            setValue('sectionIds', nextIds, { shouldValidate: true, shouldDirty: true })
+          }
+        />
       </div>
 
       {/* Short Description */}

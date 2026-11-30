@@ -67,6 +67,12 @@ export function ProductForm({
     shortDescription: initialProduct?.shortDescription || '',
     categoryId: initialProduct?.categoryId || '',
     subcategoryId: initialProduct?.subcategoryId || '',
+    sectionIds:
+      initialProduct?.sectionIds ??
+      initialProduct?.sections
+        ?.map((s) => s.sectionId ?? s.id)
+        .filter((id): id is string => Boolean(id)) ??
+      [],
     videoUrl: initialProduct?.videoUrl || '',
     inventoryType: initialProduct?.inventoryType || 'READY_STOCK',
     freeShipping: initialProduct?.freeShipping ?? false,
@@ -314,6 +320,7 @@ export function ProductForm({
           },
           status: data.status,
           tags: parsedTags,
+          sectionIds: data.sectionIds ?? [],
           variants: data.variants.map(v => {
             const variantPrice =
               v.price !== undefined && v.price !== null && !isNaN(Number(v.price)) && Number(v.price) > 0
@@ -374,6 +381,7 @@ export function ProductForm({
           },
           status: data.status,
           tags: parsedTags,
+          sectionIds: data.sectionIds ?? [],
         };
 
         await updateMutation.mutateAsync(payload);

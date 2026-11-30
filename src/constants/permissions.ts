@@ -95,6 +95,8 @@ export const PERMISSIONS = {
   SETTINGS_UPDATE: 'settings:update',
   BANNER_MANAGE: 'banner:manage',
   PAGE_MANAGE: 'page:manage',
+  SECTION_READ: 'section:read',
+  SECTION_MANAGE: 'section:manage',
 } as const;
 
 export type PermissionSlug = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

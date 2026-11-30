@@ -88,6 +88,8 @@ export interface AdminProductDto {
   variants: ProductVariantDto[];
   images: ProductImageDto[];
   tags: string[];
+  sectionIds?: string[];
+  sections?: Array<{ id?: string; sectionId?: string; name?: string }>;
   relatedProductIds?: string[];
 }
 
@@ -150,6 +152,7 @@ export interface CreateProductPayload {
   status?: ProductStatus;
   isFeatured?: boolean;
   tags?: string[];
+  sectionIds?: string[];
   relatedProductIds?: string[];
   variants: CreateVariantPayload[];
 }
@@ -177,6 +180,7 @@ export interface UpdateProductPayload {
   status?: ProductStatus;
   isFeatured?: boolean;
   tags?: string[];
+  sectionIds?: string[];
   relatedProductIds?: string[];
 }
 
