@@ -19,6 +19,7 @@ import type { SectionItem } from '../types/sections.types';
 import { flattenSectionTree } from '../utils/section-utils';
 import { SectionsTreeView } from './sections-tree-view';
 import { SectionFormModal } from './section-form-modal';
+import { SectionProductsModal } from './section-products-modal';
 
 function filterSectionTree(nodes: SectionItem[], query: string): SectionItem[] {
   const q = query.trim().toLowerCase();
@@ -45,6 +46,7 @@ export function SectionsManager() {
   const [editingSection, setEditingSection] = useState<SectionItem | null>(null);
   const [parentSection, setParentSection] = useState<SectionItem | null>(null);
   const [deletingSection, setDeletingSection] = useState<SectionItem | null>(null);
+  const [productsSection, setProductsSection] = useState<SectionItem | null>(null);
 
   const { data: sectionsTree = [], isLoading, isError, error, refetch } = useAdminSectionsQuery();
   const toggleMutation = useToggleSectionMutation();
@@ -176,6 +178,7 @@ export function SectionsManager() {
           onAddSubSection={handleAddSub}
           onDelete={(sec) => setDeletingSection(sec)}
           onToggleStatus={(sec) => toggleMutation.mutate(sec.id)}
+          onManageProducts={(sec) => setProductsSection(sec)}
           onReorderSibling={handleReorderSibling}
         />
       )}
@@ -187,6 +190,12 @@ export function SectionsManager() {
         section={editingSection}
         parentSection={parentSection}
         allFlatSections={flatSections}
+      />
+
+      {/* Section Products Assignment Modal */}
+      <SectionProductsModal
+        section={productsSection}
+        onClose={() => setProductsSection(null)}
       />
 
       {/* Delete Confirm Dialog */}
