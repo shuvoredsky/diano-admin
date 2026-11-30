@@ -141,3 +141,4 @@ export async function fetchPublicSectionProducts(
 
   return { items, total };
 }
+

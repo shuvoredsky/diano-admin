@@ -299,3 +299,4 @@ export function SectionProductsModal({ section, onClose }: SectionProductsModalP
     </div>
   );
 }
+

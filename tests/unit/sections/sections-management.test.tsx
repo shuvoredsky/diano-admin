@@ -228,3 +228,4 @@ describe('Part 4 — Storefront Sections Management', () => {
     });
   });
 });
+

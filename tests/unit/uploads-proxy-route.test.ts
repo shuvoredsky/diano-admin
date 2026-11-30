@@ -100,3 +100,4 @@ describe('Uploads Proxy Route Security (/uploads/[...path])', () => {
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
   });
 });
+

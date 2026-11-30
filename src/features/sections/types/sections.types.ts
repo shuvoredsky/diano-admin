@@ -68,3 +68,4 @@ export interface SectionAssignedProduct {
   thumbnailUrl?: string | null;
   sku?: string | null;
 }
+
