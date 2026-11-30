@@ -52,6 +52,9 @@ export function ProductForm({
   const [activeTab, setActiveTab] = useState<TabType>('basic');
   const [publishError, setPublishError] = useState<string | null>(null);
   const [pendingImages, setPendingImages] = useState<PendingImagesState>({ gallery: [] });
+  const [createdProductId, setCreatedProductId] = useState<string | null>(null);
+  const [partialUploadError, setPartialUploadError] = useState<string | null>(null);
+  const [isRetryingUploads, setIsRetryingUploads] = useState(false);
 
   const createMutation = useCreateProductMutation();
   const updateMutation = useUpdateProductMutation(initialProduct?.id || '');
@@ -118,6 +121,75 @@ export function ProductForm({
   useDirtyFormGuard(isDirty && !isSubmitting);
 
   const status = watch('status');
+
+  const uploadPendingImagesForProduct = async (
+    productId: string,
+    currentPending: PendingImagesState
+  ): Promise<boolean> => {
+    setPartialUploadError(null);
+    const failedLabels: string[] = [];
+    const remaining: PendingImagesState = {
+      thumbnail: currentPending.thumbnail,
+      backview: currentPending.backview,
+      gallery: [...currentPending.gallery],
+    };
+
+    if (currentPending.thumbnail) {
+      try {
+        await uploadProductThumbnail(productId, currentPending.thumbnail);
+        remaining.thumbnail = undefined;
+      } catch {
+        failedLabels.push('Thumbnail');
+      }
+    }
+
+    if (currentPending.backview) {
+      try {
+        await uploadProductBackview(productId, currentPending.backview);
+        remaining.backview = undefined;
+      } catch {
+        failedLabels.push('Back View');
+      }
+    }
+
+    if (currentPending.gallery.length > 0) {
+      const failedGallery: PendingImagesState['gallery'] = [];
+      for (const item of currentPending.gallery) {
+        try {
+          await uploadProductGalleryImage(productId, item.file);
+        } catch {
+          failedGallery.push(item);
+          failedLabels.push(item.file.name || 'Gallery image');
+        }
+      }
+      remaining.gallery = failedGallery;
+    }
+
+    setPendingImages(remaining);
+
+    if (failedLabels.length > 0) {
+      setPartialUploadError(
+        `Product was created, but ${failedLabels.length} image upload(s) failed (${failedLabels.join(', ')}). Retry uploading without creating a duplicate product.`
+      );
+      setActiveTab('media');
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleRetryPendingUploads = async () => {
+    if (!createdProductId || isRetryingUploads) return;
+    setIsRetryingUploads(true);
+    try {
+      const allUploaded = await uploadPendingImagesForProduct(createdProductId, pendingImages);
+      if (allUploaded) {
+        router.push('/admin/products');
+      }
+    } finally {
+      setIsRetryingUploads(false);
+    }
+  };
 
   const onSubmit = async (data: ProductFormData) => {
     setPublishError(null);
@@ -266,25 +338,15 @@ export function ProductForm({
           }),
         };
 
-        const created = await createMutation.mutateAsync(payload);
-
-        // Upload any media selected during creation
-        const uploadTasks: Promise<unknown>[] = [];
-        if (pendingImages.thumbnail) {
-          uploadTasks.push(uploadProductThumbnail(created.id, pendingImages.thumbnail));
-        }
-        if (pendingImages.backview) {
-          uploadTasks.push(uploadProductBackview(created.id, pendingImages.backview));
-        }
-        for (const item of pendingImages.gallery) {
-          uploadTasks.push(uploadProductGalleryImage(created.id, item.file));
+        const targetProductId = createdProductId ?? (await createMutation.mutateAsync(payload)).id;
+        if (!createdProductId) {
+          setCreatedProductId(targetProductId);
         }
 
-        if (uploadTasks.length > 0) {
-          await Promise.allSettled(uploadTasks);
+        const allUploaded = await uploadPendingImagesForProduct(targetProductId, pendingImages);
+        if (allUploaded) {
+          router.push('/admin/products');
         }
-
-        router.push('/admin/products');
       } else if (initialProduct) {
         const payload: UpdateProductPayload = {
           name: data.name.trim(),
@@ -421,6 +483,34 @@ export function ProductForm({
         <div className="flex items-center gap-2.5 rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-xs font-medium text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{publishError}</span>
+        </div>
+      )}
+
+      {partialUploadError && createdProductId && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-300 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <span>{partialUploadError}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleRetryPendingUploads}
+              disabled={isRetryingUploads}
+              className="cursor-pointer"
+            >
+              {isRetryingUploads ? 'Retrying...' : 'Retry Image Upload'}
+            </Button>
+            <Link href={`/admin/products/${createdProductId}/edit`}>
+              <Button type="button" size="sm" variant="outline" className="cursor-pointer">
+                Open Created Product
+              </Button>
+            </Link>
+          </div>
         </div>
       )}
 
