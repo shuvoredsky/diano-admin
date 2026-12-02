@@ -88,6 +88,7 @@ function StatefulCascadingHarness({ initialCategoryId = '' }: { initialCategoryI
         onChange={setState}
       />
       <output data-testid="selected-cat-id">{state.categoryId}</output>
+      <output data-testid="selected-subcat-id">{state.subcategoryId}</output>
     </div>
   );
 }
@@ -116,6 +117,8 @@ describe('Part 3 — CascadingCategorySelector & ProductSectionsSelector', () =>
     fireEvent.change(level4, { target: { value: 'c4' } });
 
     expect(screen.getByTestId('selected-cat-id')).toHaveTextContent('c4');
+    // Regression for BUG-S4-1: subcategoryId must stay empty when attaching categoryId to a deep node
+    expect(screen.getByTestId('selected-subcat-id')).toHaveTextContent('');
     expect(screen.getByTestId('category-breadcrumb')).toHaveTextContent(
       'Men > Clothing > Panjabi > Cotton'
     );

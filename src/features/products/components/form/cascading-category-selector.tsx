@@ -137,11 +137,12 @@ export function CascadingCategorySelector({
     }
 
     const deepestId = nextChain[nextChain.length - 1] ?? '';
-    const level2Id = nextChain.length >= 2 ? nextChain[1]! : '';
 
+    // Attach product directly to the deepest selected category node; never send an
+    // ancestor or self as subcategoryId (backend requires subcategory to be a child of categoryId).
     onChange({
       categoryId: deepestId,
-      subcategoryId: level2Id,
+      subcategoryId: '',
     });
   };
 
