@@ -32,7 +32,13 @@ export async function downloadReportFile(
       responseType: 'blob',
     });
 
-    const blob = res.data;
+    // `api.post` unwraps `axiosResponse.data`, so for `responseType: 'blob'` `res` itself is a Blob.
+    const blob: Blob | undefined =
+      res instanceof Blob ? res : res?.data instanceof Blob ? res.data : undefined;
+
+    if (!blob) {
+      throw new Error('Failed to receive report file from server');
+    }
 
     // Check if error JSON was received inside blob
     if (blob.type && blob.type.includes('json')) {

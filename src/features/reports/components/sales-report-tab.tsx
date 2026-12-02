@@ -168,7 +168,13 @@ export function SalesReportTab() {
             <div className="rounded-xl border border-border bg-card p-4">
               <span className="text-[11px] text-muted-foreground block">Discounts Given</span>
               <span className="text-lg font-bold text-destructive">
-                <MoneyText amount={summary.discounts || '0.00'} />
+                <MoneyText
+                  amount={
+                    typeof summary.discounts === 'object' && summary.discounts !== null
+                      ? (summary.discounts.total ?? '0.00')
+                      : (summary.discounts ?? '0.00')
+                  }
+                />
               </span>
             </div>
             <div className="rounded-xl border border-border bg-card p-4">

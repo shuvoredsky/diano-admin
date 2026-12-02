@@ -50,11 +50,11 @@ export interface OrdersReportSummary {
 }
 
 export interface SalesReportSummary {
-  grossSales?: string;
-  discounts?: string;
-  netSales?: string;
-  shippingFees?: string;
-  shipping?: string;
+  grossSales?: string | number;
+  discounts?: string | number | { total?: string | number; [key: string]: unknown };
+  netSales?: string | number;
+  shippingFees?: string | number;
+  shipping?: string | number;
 }
 
 export interface InventoryReportSummary {
