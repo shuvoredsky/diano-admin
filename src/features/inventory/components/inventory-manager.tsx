@@ -18,10 +18,14 @@ import { StockTable } from './stock-table';
 import { StockMovementsTable } from './stock-movements-table';
 import { StockAuditList } from './stock-audit-list';
 
-type TabType = 'overview' | 'low-stock' | 'movements' | 'audits';
+export type InventoryTabType = 'overview' | 'low-stock' | 'movements' | 'audits';
 
-export function InventoryManager() {
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
+export interface InventoryManagerProps {
+  defaultTab?: InventoryTabType;
+}
+
+export function InventoryManager({ defaultTab = 'overview' }: InventoryManagerProps = {}) {
+  const [activeTab, setActiveTab] = useState<InventoryTabType>(defaultTab);
 
   const { page, limit, searchParams, setPage, setLimit } = useTableQueryParams({
     defaultPage: 1,
