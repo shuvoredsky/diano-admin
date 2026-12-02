@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { ShoppingCart, Plus, Trash2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { FormField } from '@/components/forms/form-field';
 import { MoneyText } from '@/components/shared/money-text';
 import { mapBackendValidationErrors } from '@/lib/crud';
 import { useSuppliersQuery } from '@/features/suppliers';
+import { useAdminProductsQuery } from '@/features/products';
 import { useCreatePurchaseOrderMutation } from '../hooks/use-purchases-queries';
 import type { CreatePurchaseOrderPayload } from '../types/purchases.types';
 
@@ -37,6 +38,25 @@ export function PurchaseOrderFormModal({ isOpen, onClose }: PurchaseOrderFormMod
   const { data: suppliersData } = useSuppliersQuery({ limit: 100, isActive: true });
   const suppliers = suppliersData?.data || [];
 
+  const { data: productsData, isLoading: isLoadingProducts } = useAdminProductsQuery({
+    limit: 100,
+  });
+
+  const variantOptions = useMemo(() => {
+    const products = productsData?.data || [];
+    const options: Array<{ id: string; label: string; costPrice?: number }> = [];
+    for (const prod of products) {
+      for (const variant of prod.variants || []) {
+        options.push({
+          id: variant.id,
+          label: `${prod.name} — ${variant.name} (${variant.sku})`,
+          costPrice: variant.costPrice ? Number(variant.costPrice) : undefined,
+        });
+      }
+    }
+    return options;
+  }, [productsData]);
+
   const createMutation = useCreatePurchaseOrderMutation();
 
   const {
@@ -44,6 +64,7 @@ export function PurchaseOrderFormModal({ isOpen, onClose }: PurchaseOrderFormMod
     control,
     handleSubmit,
     watch,
+    setValue,
     setError,
     formState: { isSubmitting, errors },
   } = useForm<FormData>({
@@ -91,15 +112,18 @@ export function PurchaseOrderFormModal({ isOpen, onClose }: PurchaseOrderFormMod
     for (let i = 0; i < data.items.length; i++) {
       const item = data.items[i];
       if (!item?.variantId?.trim()) {
-        setError(`items.${i}.variantId`, { message: 'Variant ID is required' });
+        setError(`items.${i}.variantId`, { message: 'Please select a product variant' });
+        setServerError('Please select a product variant for every PO line item');
         return;
       }
       if (!item.orderedQuantity || item.orderedQuantity <= 0) {
         setError(`items.${i}.orderedQuantity`, { message: 'Quantity must be > 0' });
+        setServerError('Quantity must be greater than 0');
         return;
       }
       if (!item.unitCost || item.unitCost <= 0) {
         setError(`items.${i}.unitCost`, { message: 'Unit cost must be > 0' });
+        setServerError('Unit cost must be greater than 0');
         return;
       }
     }
@@ -227,14 +251,39 @@ export function PurchaseOrderFormModal({ isOpen, onClose }: PurchaseOrderFormMod
                     className="flex flex-col sm:flex-row items-start sm:items-center gap-3 rounded-xl border border-border bg-muted/20 p-3"
                   >
                     <div className="flex-1 w-full space-y-1">
-                      <label className="text-[10px] font-semibold text-muted-foreground uppercase">
-                        Variant ID / SKU
+                      <label
+                        htmlFor={`po-variant-${index}`}
+                        className="text-[10px] font-semibold text-muted-foreground uppercase"
+                      >
+                        Product Variant / SKU *
                       </label>
-                      <Input
-                        placeholder="Variant ID"
-                        {...register(`items.${index}.variantId`)}
-                        className="h-8 text-xs font-mono"
-                      />
+                      <select
+                        id={`po-variant-${index}`}
+                        aria-label={`Product Variant ${index + 1}`}
+                        {...register(`items.${index}.variantId`, {
+                          onChange: (e) => {
+                            const selected = variantOptions.find((v) => v.id === e.target.value);
+                            if (selected?.costPrice && selected.costPrice > 0) {
+                              setValue(`items.${index}.unitCost`, selected.costPrice);
+                            }
+                          },
+                        })}
+                        className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                      >
+                        <option value="">
+                          {isLoadingProducts ? 'Loading variants...' : 'Select Product Variant...'}
+                        </option>
+                        {variantOptions.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.items?.[index]?.variantId && (
+                        <p className="text-[11px] text-destructive">
+                          {errors.items[index]?.variantId?.message}
+                        </p>
+                      )}
                     </div>
 
                     <div className="w-full sm:w-28 space-y-1">
