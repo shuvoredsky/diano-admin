@@ -19,8 +19,7 @@ export async function fetchExpenses(
   if (filter.from) params.from = filter.from;
   if (filter.to) params.to = filter.to;
 
-  const res = await api.get<ApiSuccessResponse<ExpenseEntity[]>>('/admin/expenses', { params });
-  return res.data;
+  return api.get<ExpenseEntity[]>('/admin/expenses', { params });
 }
 
 export async function fetchExpenseById(id: string): Promise<ExpenseEntity> {
