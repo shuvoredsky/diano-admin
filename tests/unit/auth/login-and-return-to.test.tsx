@@ -155,6 +155,9 @@ describe('Login Page & returnTo Open-Redirect Sanitization', () => {
       await waitFor(() => {
         expect(mockPush).toHaveBeenCalledWith('/admin/orders?page=2');
       });
+      // Regression check for BUG-S1-1: must navigate exactly once (no duplicate router.replace + router.push race)
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(mockReplace).not.toHaveBeenCalled();
     });
 
     it('loginAdmin API helper maps real backend 403 lockout and retry countdown correctly', async () => {

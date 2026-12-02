@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -23,16 +23,33 @@ export default function LoginPage() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const hasNavigatedRef = useRef(false);
 
   const rawReturnTo = searchParams?.get('returnTo') || searchParams?.get('returnUrl');
   const safeReturnTo = sanitizeReturnUrl(rawReturnTo);
 
+  const navigateToDestination = useCallback(
+    (destination: string) => {
+      if (hasNavigatedRef.current) return;
+      hasNavigatedRef.current = true;
+
+      // Full document navigation in the browser ensures the freshly-set HttpOnly
+      // refresh cookie is sent cleanly and bypasses stale App Router 307 redirect cache.
+      if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
+        window.location.assign(destination);
+      } else {
+        router.push(destination);
+      }
+    },
+    [router]
+  );
+
   // If already authenticated, redirect to safe return destination
   useEffect(() => {
     if (!isAuthLoading && isAuthenticated) {
-      router.replace(safeReturnTo);
+      navigateToDestination(safeReturnTo);
     }
-  }, [isAuthenticated, isAuthLoading, router, safeReturnTo]);
+  }, [isAuthenticated, isAuthLoading, navigateToDestination, safeReturnTo]);
 
   const {
     register,
@@ -65,8 +82,8 @@ export default function LoginPage() {
         })
       );
 
-      // 4. Navigate to sanitized return destination
-      router.push(safeReturnTo);
+      // 4. Navigate once to sanitized return destination
+      navigateToDestination(safeReturnTo);
     } catch (err) {
       const message =
         err instanceof Error
