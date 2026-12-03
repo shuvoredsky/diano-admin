@@ -10,6 +10,8 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { adminLoginSchema, type AdminLoginFormValues } from '@/features/auth/schemas/auth.schema';
 import { loginAdmin, getCurrentAdminProfile } from '@/features/auth/api/auth.api';
 import { sanitizeReturnUrl } from '@/lib/auth/proxy-guard';
+import { canAccessAdminRoute, resolveDefaultAdminRoute } from '@/lib/auth/default-route';
+import { ADMIN_ROUTES } from '@/constants/routes';
 import { FormField } from '@/components/forms/form-field';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -19,7 +21,7 @@ export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
-  const { isAuthenticated, isLoading: isAuthLoading } = usePermissions();
+  const { isAuthenticated, isLoading: isAuthLoading, permissions, isSuperAdmin } = usePermissions();
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -44,12 +46,16 @@ export default function LoginPage() {
     [router]
   );
 
-  // If already authenticated, redirect to safe return destination
+  // If already authenticated, redirect to safe return destination (or first allowed route for limited staff)
   useEffect(() => {
     if (!isAuthLoading && isAuthenticated) {
-      navigateToDestination(safeReturnTo);
+      const target =
+        safeReturnTo === ADMIN_ROUTES.ROOT
+          ? resolveDefaultAdminRoute(permissions, isSuperAdmin)
+          : safeReturnTo;
+      navigateToDestination(target);
     }
-  }, [isAuthenticated, isAuthLoading, navigateToDestination, safeReturnTo]);
+  }, [isAuthenticated, isAuthLoading, navigateToDestination, permissions, isSuperAdmin, safeReturnTo]);
 
   const {
     register,
@@ -82,8 +88,14 @@ export default function LoginPage() {
         })
       );
 
-      // 4. Navigate once to sanitized return destination
-      navigateToDestination(safeReturnTo);
+      // 4. Navigate once to sanitized return destination if permitted, otherwise first allowed route
+      const perms = profile.permissions || [];
+      const isSuper = Boolean(profile.isSuperAdmin);
+      const target =
+        safeReturnTo !== ADMIN_ROUTES.ROOT && canAccessAdminRoute(safeReturnTo, perms, isSuper)
+          ? safeReturnTo
+          : resolveDefaultAdminRoute(perms, isSuper);
+      navigateToDestination(target);
     } catch (err) {
       const message =
         err instanceof Error

@@ -1,12 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ShieldAlert, ArrowLeft, LayoutDashboard } from 'lucide-react';
+import { logoutAdmin } from '@/features/auth/api/auth.api';
+import { ShieldAlert, ArrowLeft, LayoutDashboard, LogOut } from 'lucide-react';
 
 export interface Forbidden403Props {
   requiredPermissions?: string[];
   routePath?: string;
+  fallbackHref?: string;
+  hasNoAssignedPermissions?: boolean;
   title?: string;
   description?: string;
 }
@@ -14,10 +18,25 @@ export interface Forbidden403Props {
 export function Forbidden403({
   requiredPermissions = [],
   routePath,
+  fallbackHref = '/admin',
+  hasNoAssignedPermissions = false,
   title = '403 — Access Denied',
   description = 'You do not have the required administrative permissions to access this screen.',
 }: Forbidden403Props) {
   const router = useRouter();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const showReturnButton = !hasNoAssignedPermissions && fallbackHref !== routePath;
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    await logoutAdmin();
+    if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
+      window.location.assign('/login');
+    } else {
+      router.replace('/login');
+    }
+  };
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
@@ -30,7 +49,9 @@ export function Forbidden403({
       </h1>
 
       <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        {description}
+        {hasNoAssignedPermissions
+          ? 'Your assigned role currently has no permissions configured. Ask a Super Administrator to assign permissions to your role in Roles & Permissions.'
+          : description}
       </p>
 
       {routePath && (
@@ -66,13 +87,24 @@ export function Forbidden403({
         >
           <ArrowLeft className="h-4 w-4" /> Go Back
         </Button>
+        {showReturnButton && (
+          <Button
+            type="button"
+            variant="default"
+            onClick={() => router.push(fallbackHref)}
+            className="gap-2 rounded-xl"
+          >
+            <LayoutDashboard className="h-4 w-4" /> Return to Workspace
+          </Button>
+        )}
         <Button
           type="button"
-          variant="default"
-          onClick={() => router.push('/admin')}
+          variant={showReturnButton ? 'outline' : 'default'}
+          disabled={isSigningOut}
+          onClick={handleSignOut}
           className="gap-2 rounded-xl"
         >
-          <LayoutDashboard className="h-4 w-4" /> Return to Dashboard
+          <LogOut className="h-4 w-4" /> {isSigningOut ? 'Signing Out...' : 'Sign Out'}
         </Button>
       </div>
     </div>

@@ -3,33 +3,29 @@
 import { useEffect, type ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { usePermissions } from '@/hooks/use-permissions';
-import { SIDEBAR_NAV_GROUPS } from '@/components/layout/nav-config';
 import { Forbidden403 } from '@/components/feedback/forbidden-403';
+import { getRequiredPermissionsForRoute, resolveDefaultAdminRoute } from '@/lib/auth/default-route';
+import { ADMIN_ROUTES } from '@/constants/routes';
 import { ShieldCheck, Loader2 } from 'lucide-react';
 
 export interface AuthGateProps {
   children: ReactNode;
 }
 
-/**
- * Resolves required permission slugs for a given frontend route path
- * based on the canonical navigation map in ADMIN_PERMISSION_MAP.md / nav-config.ts.
- */
-function getRequiredPermissions(pathname: string): string[] | null {
-  for (const group of SIDEBAR_NAV_GROUPS) {
-    for (const item of group.items) {
-      if (item.href === pathname || (item.href !== '/admin' && pathname.startsWith(`${item.href}/`))) {
-        return item.permissions || [];
-      }
-    }
-  }
-  return null;
-}
-
 export function AuthGate({ children }: AuthGateProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isLoading, isAuthenticated, hasAnyPermission, isSuperAdmin } = usePermissions();
+  const { isLoading, isAuthenticated, hasAnyPermission, isSuperAdmin, permissions } = usePermissions();
+
+  const defaultAllowedRoute = resolveDefaultAdminRoute(permissions, isSuperAdmin);
+  const requiredPermissions = getRequiredPermissionsForRoute(pathname);
+  const isBlockedOnRoot =
+    !isLoading &&
+    isAuthenticated &&
+    !isSuperAdmin &&
+    pathname === ADMIN_ROUTES.ROOT &&
+    Boolean(requiredPermissions && requiredPermissions.length > 0 && !hasAnyPermission(requiredPermissions)) &&
+    defaultAllowedRoute !== ADMIN_ROUTES.ROOT;
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -39,8 +35,13 @@ export function AuthGate({ children }: AuthGateProps) {
       } else {
         router.replace(`/login?returnTo=${returnTo}`);
       }
+      return;
     }
-  }, [isLoading, isAuthenticated, pathname, router]);
+
+    if (isBlockedOnRoot) {
+      router.replace(defaultAllowedRoute);
+    }
+  }, [isLoading, isAuthenticated, isBlockedOnRoot, defaultAllowedRoute, pathname, router]);
 
   // 1. Session Loading: Full-page brand splash preventing flash of protected content
   if (isLoading) {
@@ -79,13 +80,25 @@ export function AuthGate({ children }: AuthGateProps) {
   }
 
   // 3. Permission Check for Current Route
-  const requiredPermissions = getRequiredPermissions(pathname);
+  if (isBlockedOnRoot) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center">
+        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          <span>Redirecting to your workspace...</span>
+        </div>
+      </div>
+    );
+  }
+
   if (requiredPermissions && requiredPermissions.length > 0 && !isSuperAdmin) {
     const isAllowed = hasAnyPermission(requiredPermissions);
     if (!isAllowed) {
       return (
         <Forbidden403
           routePath={pathname}
+          fallbackHref={defaultAllowedRoute}
+          hasNoAssignedPermissions={permissions.length === 0}
           requiredPermissions={requiredPermissions}
           title="403 — Unauthorized Section"
           description="Your administrative role does not include the required permissions for this screen."
