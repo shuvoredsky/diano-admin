@@ -5,6 +5,7 @@ import {
   createSection,
   deleteSection,
   fetchAdminSectionById,
+  fetchAdminSectionProducts,
   fetchAdminSections,
   fetchPublicSectionProducts,
   removeSectionProduct,
@@ -42,6 +43,15 @@ export function useAdminSectionByIdQuery(id?: string) {
     queryKey: sectionKeys.detail(id || ''),
     queryFn: ({ signal }) => fetchAdminSectionById(id!, signal),
     enabled: Boolean(id),
+  });
+}
+
+export function useAdminSectionProductsQuery(sectionId?: string, enabled = true) {
+  return useQuery({
+    queryKey: sectionKeys.products(sectionId || ''),
+    queryFn: ({ signal }) => fetchAdminSectionProducts(sectionId!, 1, 50, signal),
+    enabled: Boolean(sectionId) && enabled,
+    retry: false,
   });
 }
 

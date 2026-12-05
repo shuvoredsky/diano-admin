@@ -15,10 +15,10 @@ import {
 import { ConfirmDialog } from '@/components/feedback/confirm-dialog';
 import { useAdminProductsQuery } from '@/features/products';
 import {
+  useAdminSectionProductsQuery,
   useAssignSectionProductsMutation,
   useRemoveSectionProductMutation,
   useReorderSectionProductsMutation,
-  useSectionProductsQuery,
 } from '../hooks/use-sections-queries';
 import type { SectionAssignedProduct, SectionItem } from '../types/sections.types';
 
@@ -34,7 +34,7 @@ export function SectionProductsModal({ section, onClose }: SectionProductsModalP
 
   const sectionId = section?.id ?? '';
   const { data: fetchedData, isLoading: isLoadingAssigned, isError: isPublicFetchError } =
-    useSectionProductsQuery(section?.slug, Boolean(section?.isActive));
+    useAdminSectionProductsQuery(section?.id, Boolean(section));
 
   const { data: catalogRes, isLoading: isLoadingCatalog } = useAdminProductsQuery({
     q: productSearch.trim() || undefined,
@@ -228,7 +228,14 @@ export function SectionProductsModal({ section, onClose }: SectionProductsModalP
                       {idx + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-foreground truncate">{prod.name}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="font-semibold text-foreground truncate">{prod.name}</p>
+                        {prod.status && prod.status !== 'ACTIVE' && (
+                          <span className="shrink-0 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            {prod.status}
+                          </span>
+                        )}
+                      </div>
                       <p className="font-mono text-[10px] text-muted-foreground truncate">
                         /{prod.slug}
                       </p>
