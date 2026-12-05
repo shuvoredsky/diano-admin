@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { SITE_BRANDING_QUERY_KEY } from '@/hooks/use-site-branding';
 import {
   fetchSettingGroup,
   updateSettingGroup,
@@ -49,6 +50,9 @@ export function useUpdateSettingsMutation<T>(group: SettingGroup) {
     mutationFn: (payload: Partial<T>) => updateSettingGroup<T>(group, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...SETTINGS_QUERY_KEY, group] });
+      if (group === 'store_profile') {
+        queryClient.invalidateQueries({ queryKey: SITE_BRANDING_QUERY_KEY });
+      }
     },
   });
 }
@@ -59,6 +63,7 @@ export function useUploadLogoMutation() {
     mutationFn: (file: File) => uploadStoreLogo(file),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...SETTINGS_QUERY_KEY, 'store_profile'] });
+      queryClient.invalidateQueries({ queryKey: SITE_BRANDING_QUERY_KEY });
     },
   });
 }
@@ -69,6 +74,7 @@ export function useUploadFaviconMutation() {
     mutationFn: (file: File) => uploadStoreFavicon(file),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [...SETTINGS_QUERY_KEY, 'store_profile'] });
+      queryClient.invalidateQueries({ queryKey: SITE_BRANDING_QUERY_KEY });
     },
   });
 }

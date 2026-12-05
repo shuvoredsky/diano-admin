@@ -1,10 +1,13 @@
 'use client';
 
+import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { toggleSidebar } from '@/store/slices/ui.slice';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useSiteBranding } from '@/hooks/use-site-branding';
 import { SIDEBAR_NAV_GROUPS, type NavGroup, type NavItem } from './nav-config';
 import {
   ChevronLeft,
@@ -17,6 +20,9 @@ export function Sidebar() {
   const dispatch = useAppDispatch();
   const isCollapsed = useAppSelector(state => state.ui.isSidebarCollapsed);
   const { hasAnyPermission, isSuperAdmin } = usePermissions();
+  const { storeName, logoUrl } = useSiteBranding(true);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const showLogoImage = Boolean(logoUrl) && failedLogoUrl !== logoUrl;
 
   const isItemVisible = (item: NavItem): boolean => {
     if (isSuperAdmin) return true;
@@ -38,14 +44,28 @@ export function Sidebar() {
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-border px-4">
         <Link href="/admin" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black text-lg shadow-sm">
-            D
-          </div>
+          {showLogoImage ? (
+            <Image
+              src={logoUrl}
+              alt={storeName}
+              width={40}
+              height={40}
+              unoptimized
+              onError={() => setFailedLogoUrl(logoUrl)}
+              className="h-10 w-10 shrink-0 rounded-xl border border-border bg-background object-contain p-0.5 shadow-sm"
+            />
+          ) : (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black text-lg shadow-sm">
+              {storeName.charAt(0).toUpperCase()}
+            </div>
+          )}
           {!isCollapsed && (
             <div className="flex flex-col truncate">
               <div className="flex items-center gap-1.5">
-                <span className="font-bold tracking-tight text-foreground text-lg">DIANO</span>
-                <span className="rounded-md bg-mint px-1.5 py-0.5 font-semibold text-[10px] text-primary-deep">
+                <span className="truncate font-bold tracking-tight text-foreground text-lg">
+                  {storeName}
+                </span>
+                <span className="shrink-0 rounded-md bg-mint px-1.5 py-0.5 font-semibold text-[10px] text-primary-deep">
                   Admin
                 </span>
               </div>

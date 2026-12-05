@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setMobileSidebarOpen } from '@/store/slices/ui.slice';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useSiteBranding } from '@/hooks/use-site-branding';
 import { SIDEBAR_NAV_GROUPS, type NavItem } from './nav-config';
 import { X, ShieldCheck } from 'lucide-react';
 
@@ -14,6 +16,9 @@ export function MobileNav() {
   const dispatch = useAppDispatch();
   const isOpen = useAppSelector(state => state.ui.isMobileSidebarOpen);
   const { hasAnyPermission, isSuperAdmin } = usePermissions();
+  const { storeName, logoUrl } = useSiteBranding(false);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const showLogoImage = Boolean(logoUrl) && failedLogoUrl !== logoUrl;
 
   useEffect(() => {
     dispatch(setMobileSidebarOpen(false));
@@ -44,12 +49,24 @@ export function MobileNav() {
         className="fixed inset-y-0 left-0 flex w-72 flex-col bg-card shadow-2xl transition-transform duration-300"
       >
         <div className="flex h-16 items-center justify-between border-b border-border px-4">
-          <Link href="/admin" className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black text-lg">
-              D
-            </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-foreground">DIANO</span>
+          <Link href="/admin" className="flex items-center gap-2 overflow-hidden">
+            {showLogoImage ? (
+              <Image
+                src={logoUrl}
+                alt={storeName}
+                width={36}
+                height={36}
+                unoptimized
+                onError={() => setFailedLogoUrl(logoUrl)}
+                className="h-9 w-9 shrink-0 rounded-xl border border-border bg-background object-contain p-0.5"
+              />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black text-lg">
+                {storeName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="flex flex-col truncate">
+              <span className="truncate font-bold text-foreground">{storeName}</span>
               <span className="text-[10px] text-muted-foreground">Admin Portal</span>
             </div>
           </Link>
