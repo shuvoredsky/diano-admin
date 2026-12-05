@@ -10,21 +10,52 @@ import {
 } from '@/features/flash-sales';
 import * as usePermissionsHook from '@/hooks/use-permissions';
 import type * as FlashSalesQueriesModule from '@/features/flash-sales/hooks/use-flash-sales-queries';
+import { dhakaLocalToIso, isoToDhakaLocal } from '@/features/flash-sales/utils/dhaka-datetime';
+
+vi.mock('@/features/products', () => ({
+  useAdminProductsQuery: vi.fn(() => ({
+    data: {
+      data: [
+        {
+          id: 'prod-1',
+          name: 'Cotton Panjabi',
+          variants: [
+            {
+              id: 'var-panjabi-001',
+              name: 'Size L',
+              sku: 'SKU-PNJ-L',
+              price: '2200',
+            },
+            {
+              id: 'var-panjabi-navy-l',
+              name: 'Navy L',
+              sku: 'SKU-PNJ-NVY-L',
+              price: '2400',
+            },
+          ],
+        },
+      ],
+    },
+    isLoading: false,
+  })),
+}));
 
 const mockCreateFlashSaleMutateAsync = vi.fn();
 const mockUpdateFlashSaleMutateAsync = vi.fn();
 const mockCancelFlashSaleMutateAsync = vi.fn();
 const mockDeleteFlashSaleMutateAsync = vi.fn();
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 const mockActiveSale: FlashSaleEntity = {
   id: 'fs-101',
   title: 'Midnight Winter Flash Sale',
   description: 'Limited midnight stock clearance for knitwear',
-  startsAt: '2026-11-10T18:00:00.000Z', // Started in past
-  endsAt: '2026-11-30T18:00:00.000Z',
+  startsAt: new Date(Date.now() - 2 * DAY_MS).toISOString(), // Started in past
+  endsAt: new Date(Date.now() + 5 * DAY_MS).toISOString(), // Ends in future
   isActive: true,
-  createdAt: '2026-11-10T12:00:00.000Z',
-  updatedAt: '2026-11-10T12:00:00.000Z',
+  createdAt: new Date(Date.now() - 3 * DAY_MS).toISOString(),
+  updatedAt: new Date(Date.now() - 3 * DAY_MS).toISOString(),
   items: [
     {
       id: 'fsi-1',
@@ -41,11 +72,11 @@ const mockFutureSale: FlashSaleEntity = {
   id: 'fs-102',
   title: 'Future New Year Flash Sale',
   description: 'Upcoming deals',
-  startsAt: '2026-12-25T18:00:00.000Z', // In future
-  endsAt: '2026-12-31T18:00:00.000Z',
+  startsAt: new Date(Date.now() + 10 * DAY_MS).toISOString(), // In future
+  endsAt: new Date(Date.now() + 15 * DAY_MS).toISOString(),
   isActive: true,
-  createdAt: '2026-11-10T12:00:00.000Z',
-  updatedAt: '2026-11-10T12:00:00.000Z',
+  createdAt: new Date(Date.now() - DAY_MS).toISOString(),
+  updatedAt: new Date(Date.now() - DAY_MS).toISOString(),
   items: [],
 };
 
@@ -196,13 +227,15 @@ describe('Flash Sales Management (BG-06 Full Lifecycle)', () => {
       fireEvent.change(titleInput, { target: { value: 'Winter Flash Promo' } });
 
       const startsInput = screen.getByLabelText(/starts at \(dhaka\)/i);
-      fireEvent.change(startsInput, { target: { value: '2026-12-01' } });
+      expect(startsInput).toHaveAttribute('type', 'datetime-local');
+      fireEvent.change(startsInput, { target: { value: '2026-12-01T18:30' } });
 
       const endsInput = screen.getByLabelText(/ends at \(dhaka\)/i);
-      fireEvent.change(endsInput, { target: { value: '2026-12-05' } });
+      expect(endsInput).toHaveAttribute('type', 'datetime-local');
+      fireEvent.change(endsInput, { target: { value: '2026-12-05T23:59' } });
 
-      const variantInput = screen.getByPlaceholderText(/variant id/i);
-      fireEvent.change(variantInput, { target: { value: 'var-panjabi-001' } });
+      const variantSelect = screen.getByLabelText(/product variant #1/i);
+      fireEvent.change(variantSelect, { target: { value: 'var-panjabi-001' } });
 
       const priceInput = screen.getByPlaceholderText(/price \(৳\)/i);
       fireEvent.change(priceInput, { target: { value: '1500.00' } });
@@ -213,10 +246,24 @@ describe('Flash Sales Management (BG-06 Full Lifecycle)', () => {
         expect(mockCreateFlashSaleMutateAsync).toHaveBeenCalledWith(
           expect.objectContaining({
             title: 'Winter Flash Promo',
+            startsAt: '2026-12-01T12:30:00.000Z',
+            endsAt: '2026-12-05T17:59:00.000Z',
+            items: [
+              {
+                variantId: 'var-panjabi-001',
+                discountPrice: '1500.00',
+                stockLimit: 10,
+              },
+            ],
           })
         );
         expect(onCloseMock).toHaveBeenCalled();
       });
+    });
+
+    it('converts Dhaka datetime-local values accurately to and from UTC ISO', () => {
+      expect(dhakaLocalToIso('2026-12-10T18:30')).toBe('2026-12-10T12:30:00.000Z');
+      expect(isoToDhakaLocal('2026-12-10T12:30:00.000Z')).toBe('2026-12-10T18:30');
     });
   });
 
@@ -230,7 +277,8 @@ describe('Flash Sales Management (BG-06 Full Lifecycle)', () => {
       );
 
       expect(screen.getByDisplayValue('Midnight Winter Flash Sale')).toBeInTheDocument();
-      expect(screen.getByDisplayValue('var-panjabi-navy-l')).toBeInTheDocument();
+      const variantSelect = screen.getByLabelText(/product variant #1/i) as HTMLSelectElement;
+      expect(variantSelect.value).toBe('var-panjabi-navy-l');
 
       const titleInput = screen.getByLabelText(/campaign title/i);
       fireEvent.change(titleInput, { target: { value: 'Updated Midnight Deals' } });

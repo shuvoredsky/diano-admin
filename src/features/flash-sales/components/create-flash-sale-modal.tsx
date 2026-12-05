@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { X, Zap, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useDirtyFormGuard } from '@/lib/crud';
+import { useAdminProductsQuery } from '@/features/products';
 import { useCreateFlashSaleMutation } from '../hooks/use-flash-sales-queries';
+import { dhakaLocalToIso } from '../utils/dhaka-datetime';
 
 export interface CreateFlashSaleModalProps {
   isOpen: boolean;
@@ -36,6 +38,24 @@ export function CreateFlashSaleModal({
   useDirtyFormGuard(isDirty && isOpen);
 
   const createMutation = useCreateFlashSaleMutation();
+  const { data: productsData, isLoading: isLoadingProducts } = useAdminProductsQuery({
+    limit: 100,
+  });
+
+  const variantOptions = useMemo(() => {
+    const products = productsData?.data || [];
+    const options: Array<{ id: string; label: string }> = [];
+    for (const prod of products) {
+      for (const variant of prod.variants || []) {
+        const priceSuffix = variant.price ? ` — ৳${variant.price}` : '';
+        options.push({
+          id: variant.id,
+          label: `${prod.name} — ${variant.name} (${variant.sku})${priceSuffix}`,
+        });
+      }
+    }
+    return options;
+  }, [productsData]);
 
   if (!isOpen) return null;
 
@@ -65,12 +85,20 @@ export function CreateFlashSaleModal({
     }
 
     if (!startsAt || !endsAt) {
-      setFormError('Both start date and end date are required');
+      setFormError('Both start date/time and end date/time are required');
       return;
     }
 
-    if (new Date(startsAt) >= new Date(endsAt)) {
-      setFormError('End date must be strictly after start date');
+    const startsAtIso = dhakaLocalToIso(startsAt);
+    const endsAtIso = dhakaLocalToIso(endsAt);
+
+    if (!startsAtIso || !endsAtIso) {
+      setFormError('Please enter valid Dhaka start and end date/time values');
+      return;
+    }
+
+    if (new Date(startsAtIso) >= new Date(endsAtIso)) {
+      setFormError('End date/time must be strictly after start date/time');
       return;
     }
 
@@ -83,7 +111,7 @@ export function CreateFlashSaleModal({
       const item = items[idx];
       if (!item) continue;
       if (!item.variantId.trim()) {
-        setFormError(`Row #${idx + 1}: Variant ID is required`);
+        setFormError(`Row #${idx + 1}: Please select a product variant`);
         return;
       }
       const price = Number(item.discountPrice);
@@ -101,8 +129,8 @@ export function CreateFlashSaleModal({
     const payload = {
       title: cleanTitle,
       description: description.trim() ? description.trim() : undefined,
-      startsAt: new Date(startsAt).toISOString(),
-      endsAt: new Date(endsAt).toISOString(),
+      startsAt: startsAtIso,
+      endsAt: endsAtIso,
       isActive: true,
       items: items.map((i) => ({
         variantId: i.variantId.trim(),
@@ -113,6 +141,11 @@ export function CreateFlashSaleModal({
 
     try {
       await createMutation.mutateAsync(payload);
+      setTitle('');
+      setDescription('');
+      setStartsAt('');
+      setEndsAt('');
+      setItems([{ variantId: '', discountPrice: '', stockLimit: '10' }]);
       onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to launch flash sale';
@@ -170,14 +203,14 @@ export function CreateFlashSaleModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="sale-starts" className="text-xs font-semibold">
                 Starts At (Dhaka) <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="sale-starts"
-                type="date"
+                type="datetime-local"
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
                 className="text-xs"
@@ -190,7 +223,7 @@ export function CreateFlashSaleModal({
               </Label>
               <Input
                 id="sale-ends"
-                type="date"
+                type="datetime-local"
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
                 className="text-xs"
@@ -222,13 +255,22 @@ export function CreateFlashSaleModal({
                   key={index}
                   className="flex items-center gap-2 rounded-xl border border-border/80 bg-muted/20 p-2.5"
                 >
-                  <div className="flex-1 space-y-1">
-                    <Input
-                      placeholder="Variant ID (e.g. var-panjabi-l)"
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <select
+                      aria-label={`Product Variant #${index + 1}`}
                       value={item.variantId}
                       onChange={(e) => handleItemChange(index, 'variantId', e.target.value)}
-                      className="font-mono text-xs h-8"
-                    />
+                      className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">
+                        {isLoadingProducts ? 'Loading product variants...' : 'Select product variant...'}
+                      </option>
+                      {variantOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="w-32 space-y-1">

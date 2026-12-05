@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { X, Zap, Plus, Trash2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useDirtyFormGuard } from '@/lib/crud';
+import { useAdminProductsQuery } from '@/features/products';
 import { useUpdateFlashSaleMutation } from '../hooks/use-flash-sales-queries';
+import { dhakaLocalToIso, isoToDhakaLocal } from '../utils/dhaka-datetime';
 import type { FlashSaleEntity } from '../types/flash-sales.types';
 
 export interface EditFlashSaleModalProps {
@@ -19,14 +21,6 @@ interface FlashSaleItemRow {
   variantId: string;
   discountPrice: string;
   stockLimit: string;
-}
-
-function formatDateForInput(dateStr: string): string {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return '';
-  // YYYY-MM-DD
-  return d.toISOString().slice(0, 10);
 }
 
 export function EditFlashSaleModal({
@@ -45,8 +39,8 @@ export function EditFlashSaleModal({
     if (sale && isOpen) {
       setTitle(sale.title || '');
       setDescription(sale.description || '');
-      setStartsAt(formatDateForInput(sale.startsAt));
-      setEndsAt(formatDateForInput(sale.endsAt));
+      setStartsAt(isoToDhakaLocal(sale.startsAt));
+      setEndsAt(isoToDhakaLocal(sale.endsAt));
       if (sale.items && sale.items.length > 0) {
         setItems(
           sale.items.map((i) => ({
@@ -66,12 +60,30 @@ export function EditFlashSaleModal({
     sale &&
       (title !== (sale.title || '') ||
         description !== (sale.description || '') ||
-        startsAt !== formatDateForInput(sale.startsAt) ||
-        endsAt !== formatDateForInput(sale.endsAt))
+        startsAt !== isoToDhakaLocal(sale.startsAt) ||
+        endsAt !== isoToDhakaLocal(sale.endsAt))
   );
   useDirtyFormGuard(isDirty && isOpen);
 
   const updateMutation = useUpdateFlashSaleMutation();
+  const { data: productsData, isLoading: isLoadingProducts } = useAdminProductsQuery({
+    limit: 100,
+  });
+
+  const variantOptions = useMemo(() => {
+    const products = productsData?.data || [];
+    const options: Array<{ id: string; label: string }> = [];
+    for (const prod of products) {
+      for (const variant of prod.variants || []) {
+        const priceSuffix = variant.price ? ` — ৳${variant.price}` : '';
+        options.push({
+          id: variant.id,
+          label: `${prod.name} — ${variant.name} (${variant.sku})${priceSuffix}`,
+        });
+      }
+    }
+    return options;
+  }, [productsData]);
 
   if (!isOpen || !sale) return null;
 
@@ -101,12 +113,20 @@ export function EditFlashSaleModal({
     }
 
     if (!startsAt || !endsAt) {
-      setFormError('Both start date and end date are required');
+      setFormError('Both start date/time and end date/time are required');
       return;
     }
 
-    if (new Date(startsAt) >= new Date(endsAt)) {
-      setFormError('End date must be strictly after start date');
+    const startsAtIso = dhakaLocalToIso(startsAt);
+    const endsAtIso = dhakaLocalToIso(endsAt);
+
+    if (!startsAtIso || !endsAtIso) {
+      setFormError('Please enter valid Dhaka start and end date/time values');
+      return;
+    }
+
+    if (new Date(startsAtIso) >= new Date(endsAtIso)) {
+      setFormError('End date/time must be strictly after start date/time');
       return;
     }
 
@@ -119,7 +139,7 @@ export function EditFlashSaleModal({
       const item = items[idx];
       if (!item) continue;
       if (!item.variantId.trim()) {
-        setFormError(`Row #${idx + 1}: Variant ID is required`);
+        setFormError(`Row #${idx + 1}: Please select a product variant`);
         return;
       }
       const price = Number(item.discountPrice);
@@ -137,8 +157,8 @@ export function EditFlashSaleModal({
     const payload = {
       title: cleanTitle,
       description: description.trim() ? description.trim() : null,
-      startsAt: new Date(startsAt).toISOString(),
-      endsAt: new Date(endsAt).toISOString(),
+      startsAt: startsAtIso,
+      endsAt: endsAtIso,
       items: items.map((i) => ({
         variantId: i.variantId.trim(),
         discountPrice: i.discountPrice.trim(),
@@ -209,14 +229,14 @@ export function EditFlashSaleModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label htmlFor="edit-sale-starts" className="text-xs font-semibold">
                 Starts At (Dhaka) <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="edit-sale-starts"
-                type="date"
+                type="datetime-local"
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
                 className="text-xs"
@@ -230,7 +250,7 @@ export function EditFlashSaleModal({
               </Label>
               <Input
                 id="edit-sale-ends"
-                type="date"
+                type="datetime-local"
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
                 className="text-xs"
@@ -262,17 +282,29 @@ export function EditFlashSaleModal({
                   key={idx}
                   className="flex items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-2.5 text-xs"
                 >
-                  <div className="flex-1 space-y-0.5">
+                  <div className="flex-1 min-w-0 space-y-0.5">
                     <Label className="text-[10px] text-muted-foreground">
-                      Variant ID #{idx + 1}
+                      Product Variant #{idx + 1}
                     </Label>
-                    <Input
-                      placeholder="cuid-variant-id"
+                    <select
+                      aria-label={`Product Variant #${idx + 1}`}
                       value={item.variantId}
                       onChange={(e) => handleItemChange(idx, 'variantId', e.target.value)}
-                      className="h-7 text-xs font-mono"
+                      className="w-full h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                       required
-                    />
+                    >
+                      <option value="">
+                        {isLoadingProducts ? 'Loading product variants...' : 'Select product variant...'}
+                      </option>
+                      {item.variantId && !variantOptions.some((o) => o.id === item.variantId) && (
+                        <option value={item.variantId}>{item.variantId}</option>
+                      )}
+                      {variantOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="w-24 space-y-0.5">
