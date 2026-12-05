@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Package, AlertTriangle, History, ClipboardCheck } from 'lucide-react';
+import { Package, AlertTriangle, History, ClipboardCheck, PackagePlus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { ErrorState } from '@/components/feedback/error-state';
+import { PermissionGate } from '@/components/shared/permission-gate';
+import { Button } from '@/components/ui/button';
 import { useTableQueryParams } from '@/lib/crud';
 import {
   useInventoryListQuery,
@@ -17,6 +19,7 @@ import { StockFilterBar } from './stock-filter-bar';
 import { StockTable } from './stock-table';
 import { StockMovementsTable } from './stock-movements-table';
 import { StockAuditList } from './stock-audit-list';
+import { ReceiveStockModal } from './receive-stock-modal';
 
 export type InventoryTabType = 'overview' | 'low-stock' | 'movements' | 'audits';
 
@@ -26,6 +29,7 @@ export interface InventoryManagerProps {
 
 export function InventoryManager({ defaultTab = 'overview' }: InventoryManagerProps = {}) {
   const [activeTab, setActiveTab] = useState<InventoryTabType>(defaultTab);
+  const [receiveModalOpen, setReceiveModalOpen] = useState(false);
 
   const { page, limit, searchParams, setPage, setLimit } = useTableQueryParams({
     defaultPage: 1,
@@ -85,6 +89,18 @@ export function InventoryManager({ defaultTab = 'overview' }: InventoryManagerPr
       <PageHeader
         title="Inventory"
         description="Monitor multi-warehouse stock levels, reorder thresholds, and immutable ledger movements"
+        actions={
+          <PermissionGate permissions={['inventory:manage']}>
+            <Button
+              size="sm"
+              onClick={() => setReceiveModalOpen(true)}
+              className="gap-1.5 cursor-pointer"
+            >
+              <PackagePlus className="h-4 w-4" />
+              <span>Receive Stock</span>
+            </Button>
+          </PermissionGate>
+        }
       />
 
       <InventorySummaryCards summary={summary} isLoading={isSummaryLoading} />
@@ -163,6 +179,7 @@ export function InventoryManager({ defaultTab = 'overview' }: InventoryManagerPr
               isLoading={isInventoryLoading}
               onPageChange={setPage}
               onLimitChange={setLimit}
+              onReceiveStock={() => setReceiveModalOpen(true)}
             />
           )}
         </div>
@@ -213,6 +230,11 @@ export function InventoryManager({ defaultTab = 'overview' }: InventoryManagerPr
       )}
 
       {activeTab === 'audits' && <StockAuditList />}
+
+      <ReceiveStockModal
+        isOpen={receiveModalOpen}
+        onClose={() => setReceiveModalOpen(false)}
+      />
     </div>
   );
 }

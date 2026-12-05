@@ -9,6 +9,7 @@ import {
   fetchStockAudits,
   fetchStockMovements,
   markStockDamaged,
+  receiveStock,
   recordAuditCounts,
   rejectStockAudit,
   startStockAudit,
@@ -18,6 +19,7 @@ import type {
   AuditCountEntryInput,
   InventoryFilterQuery,
   MarkDamagedInput,
+  ReceiveStockInput,
   StartAuditInput,
   StockMovementQueryFilter,
 } from '../types/inventory.types';
@@ -59,6 +61,16 @@ export function useStockMovementsQuery(filter: StockMovementQueryFilter = {}) {
   return useQuery({
     queryKey: inventoryKeys.movements(filter),
     queryFn: ({ signal }) => fetchStockMovements(filter, signal),
+  });
+}
+
+export function useReceiveStockMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReceiveStockInput) => receiveStock(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
+    },
   });
 }
 

@@ -1,10 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Sliders, AlertTriangle } from 'lucide-react';
+import Link from 'next/link';
+import { Sliders, AlertTriangle, PackagePlus, ShoppingCart } from 'lucide-react';
 import { DataTable, type ColumnDef } from '@/components/tables/data-table';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { PermissionGate } from '@/components/shared/permission-gate';
+import { EmptyState } from '@/components/feedback/empty-state';
+import { Button } from '@/components/ui/button';
 import type { InventoryEntity } from '../types/inventory.types';
 import { AdjustStockModal } from './adjust-stock-modal';
 
@@ -16,6 +19,7 @@ export interface StockTableProps {
   isLoading: boolean;
   onPageChange: (page: number) => void;
   onLimitChange: (limit: number) => void;
+  onReceiveStock?: () => void;
 }
 
 export function StockTable({
@@ -26,6 +30,7 @@ export function StockTable({
   isLoading,
   onPageChange,
   onLimitChange,
+  onReceiveStock,
 }: StockTableProps) {
   const [adjustTarget, setAdjustTarget] = useState<{
     item: InventoryEntity;
@@ -150,6 +155,34 @@ export function StockTable({
       ),
     },
   ];
+
+  if (!isLoading && data.length === 0 && onReceiveStock) {
+    return (
+      <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs">
+        <EmptyState
+          title="No inventory items found"
+          description="Product variants appear here once initial stock is received into a warehouse or inbound via a Purchase Order."
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <PermissionGate permissions={['inventory:manage']}>
+                <Button size="sm" onClick={onReceiveStock} className="gap-1.5 cursor-pointer">
+                  <PackagePlus className="h-4 w-4" />
+                  <span>Receive Initial Stock</span>
+                </Button>
+              </PermissionGate>
+              <Link
+                href="/admin/purchases"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" />
+                <span>Go to Purchase Orders</span>
+              </Link>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <>
