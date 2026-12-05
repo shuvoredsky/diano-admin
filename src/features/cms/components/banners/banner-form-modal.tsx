@@ -1,13 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { X, Image as ImageIcon, AlertCircle } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
+import { X, Image as ImageIcon, AlertCircle, Upload, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BANNER_PLACEMENTS } from '../../constants/banners.constants';
 import type { BannerEntity, CreateBannerInput, UpdateBannerInput, BannerPlacement } from '../../types/banners.types';
-import { useCreateBannerMutation, useUpdateBannerMutation } from '../../hooks/use-banners-queries';
+import {
+  useCreateBannerMutation,
+  useUpdateBannerMutation,
+  useUploadBannerImageMutation,
+} from '../../hooks/use-banners-queries';
 import { useDirtyFormGuard } from '@/lib/crud/use-dirty-form-guard';
 import { isSafeUrl } from '@/lib/validations/link-safety';
 
@@ -31,10 +36,38 @@ export function BannerFormModal({ open, onOpenChange, bannerToEdit }: BannerForm
   const [isActive, setIsActive] = useState(true);
   const [sortOrder, setSortOrder] = useState('0');
   const [apiError, setApiError] = useState<string | null>(null);
+  const [uploadingTarget, setUploadingTarget] = useState<'desktop' | 'mobile' | null>(null);
+  const desktopFileRef = useRef<HTMLInputElement>(null);
+  const mobileFileRef = useRef<HTMLInputElement>(null);
 
   const createMutation = useCreateBannerMutation();
   const updateMutation = useUpdateBannerMutation();
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  const uploadMutation = useUploadBannerImageMutation();
+  const isPending = createMutation.isPending || updateMutation.isPending || uploadingTarget !== null;
+
+  const handleImageFileSelect = async (
+    file: File | undefined,
+    target: 'desktop' | 'mobile'
+  ) => {
+    if (!file) return;
+    setApiError(null);
+    setUploadingTarget(target);
+    try {
+      const uploadedUrl = await uploadMutation.mutateAsync(file);
+      if (!uploadedUrl) {
+        throw new Error('Upload succeeded but did not return an image URL');
+      }
+      if (target === 'desktop') {
+        setDesktopImage(uploadedUrl);
+      } else {
+        setMobileImage(uploadedUrl);
+      }
+    } catch (err: unknown) {
+      setApiError(err instanceof Error ? err.message : 'Failed to upload banner image');
+    } finally {
+      setUploadingTarget(null);
+    }
+  };
 
   const isDirty = Boolean(title || desktopImage || subtitle || linkUrl);
   useDirtyFormGuard(isDirty && open && !isPending);
@@ -216,22 +249,98 @@ export function BannerFormModal({ open, onOpenChange, bannerToEdit }: BannerForm
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="desktopImage" className="text-xs">Desktop Image URL *</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="desktopImage" className="text-xs">Desktop Image URL *</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={uploadingTarget !== null}
+                  onClick={() => desktopFileRef.current?.click()}
+                  className="h-7 gap-1 px-2 text-[11px] cursor-pointer"
+                >
+                  {uploadingTarget === 'desktop' ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Upload className="h-3 w-3" />
+                  )}
+                  <span>{uploadingTarget === 'desktop' ? 'Uploading...' : 'Upload Image'}</span>
+                </Button>
+                <input
+                  ref={desktopFileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleImageFileSelect(e.target.files?.[0], 'desktop');
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+              {desktopImage && (
+                <div className="relative h-24 w-full overflow-hidden rounded-xl border border-border bg-muted/30">
+                  <Image
+                    src={desktopImage}
+                    alt="Desktop banner preview"
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+              )}
               <Input
                 id="desktopImage"
                 value={desktopImage}
                 onChange={(e) => setDesktopImage(e.target.value)}
-                placeholder="https://res.cloudinary.com/..."
+                placeholder="Upload above or paste image URL..."
                 className="h-9 text-xs"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="mobileImage" className="text-xs">Mobile Image URL (Optional)</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="mobileImage" className="text-xs">Mobile Image URL (Optional)</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={uploadingTarget !== null}
+                  onClick={() => mobileFileRef.current?.click()}
+                  className="h-7 gap-1 px-2 text-[11px] cursor-pointer"
+                >
+                  {uploadingTarget === 'mobile' ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Upload className="h-3 w-3" />
+                  )}
+                  <span>{uploadingTarget === 'mobile' ? 'Uploading...' : 'Upload'}</span>
+                </Button>
+                <input
+                  ref={mobileFileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleImageFileSelect(e.target.files?.[0], 'mobile');
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+              {mobileImage && (
+                <div className="relative h-24 w-full overflow-hidden rounded-xl border border-border bg-muted/30">
+                  <Image
+                    src={mobileImage}
+                    alt="Mobile banner preview"
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+              )}
               <Input
                 id="mobileImage"
                 value={mobileImage}
                 onChange={(e) => setMobileImage(e.target.value)}
-                placeholder="https://res.cloudinary.com/..."
+                placeholder="Optional mobile crop or leave empty"
                 className="h-9 text-xs"
               />
             </div>

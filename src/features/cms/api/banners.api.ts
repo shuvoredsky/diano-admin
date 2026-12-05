@@ -15,8 +15,7 @@ export async function listBanners(params?: BannerFilterParams): Promise<ApiSucce
   if (params?.page) queryParams.page = params.page;
   if (params?.limit) queryParams.limit = params.limit;
 
-  const res = await api.get<ApiSuccessResponse<BannerEntity[]>>('/banners', { params: queryParams });
-  return res.data;
+  return api.get<BannerEntity[]>('/banners', { params: queryParams });
 }
 
 export async function getBannerById(id: string): Promise<BannerEntity> {
@@ -45,4 +44,13 @@ export async function deleteBanner(id: string): Promise<void> {
 
 export async function reorderBanners(items: BannerReorderItem[]): Promise<void> {
   await api.put('/banners/reorder', { items });
+}
+
+export async function uploadBannerImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append('image', file);
+  const res = await api.post<{ imageUrl: string }>('/banners/upload-image', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data?.imageUrl ?? '';
 }

@@ -7,6 +7,7 @@ import {
   toggleBannerActive,
   deleteBanner,
   reorderBanners,
+  uploadBannerImage,
 } from '../api/banners.api';
 import type {
   BannerFilterParams,
@@ -79,5 +80,11 @@ export function useReorderBannersMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: BANNERS_QUERY_KEY });
     },
+  });
+}
+
+export function useUploadBannerImageMutation() {
+  return useMutation({
+    mutationFn: (file: File) => uploadBannerImage(file),
   });
 }
