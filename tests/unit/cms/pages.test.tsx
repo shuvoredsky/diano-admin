@@ -30,7 +30,7 @@ vi.mock('next/navigation', () => ({
 const mockPageTerms: PageEntity = {
   id: 'page-01',
   slug: 'terms',
-  type: 'LEGAL',
+  type: 'POLICY',
   title: 'Terms of Service',
   content: [
     {
@@ -51,7 +51,7 @@ const mockPageTerms: PageEntity = {
 const mockPagePrivacyDraft: PageEntity = {
   id: 'page-02',
   slug: 'privacy-policy',
-  type: 'LEGAL',
+  type: 'POLICY',
   title: 'Privacy Policy',
   content: [
     {

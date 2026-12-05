@@ -50,7 +50,6 @@ export function PagesFilterBar() {
           <option value="ALL">All Status</option>
           <option value="DRAFT">Draft</option>
           <option value="PUBLISHED">Published</option>
-          <option value="ARCHIVED">Archived</option>
         </select>
       </div>
 

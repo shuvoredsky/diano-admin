@@ -1,5 +1,5 @@
-export type PageType = 'CUSTOM' | 'LEGAL' | 'INFORMATIONAL';
-export type PageStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type PageType = 'POLICY' | 'ABOUT' | 'FAQ' | 'CUSTOM';
+export type PageStatus = 'DRAFT' | 'PUBLISHED';
 
 export interface RichTextBlock {
   type: 'richText';
@@ -24,7 +24,8 @@ export interface PageEntity {
   metaDescription?: string | null;
   ogImage?: string | null;
   status: PageStatus;
-  currentVersion: number;
+  version?: number;
+  currentVersion?: number;
   publishedAt?: string | null;
   createdAt: string;
   updatedAt: string;

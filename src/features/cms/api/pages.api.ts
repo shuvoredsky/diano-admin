@@ -16,8 +16,7 @@ export async function listPages(params?: PageFilterParams): Promise<ApiSuccessRe
   if (params?.page) queryParams.page = params.page;
   if (params?.limit) queryParams.limit = params.limit;
 
-  const res = await api.get<ApiSuccessResponse<PageEntity[]>>('/pages', { params: queryParams });
-  return res.data;
+  return api.get<PageEntity[]>('/pages', { params: queryParams });
 }
 
 export async function getPageById(id: string): Promise<PageEntity> {
@@ -50,8 +49,8 @@ export async function unpublishPage(id: string): Promise<PageEntity> {
 }
 
 export async function listPageRevisions(id: string): Promise<PageRevisionEntity[]> {
-  const res = await api.get<ApiSuccessResponse<PageRevisionEntity[]>>(`/pages/${id}/revisions`);
-  return res.data.data;
+  const res = await api.get<PageRevisionEntity[]>(`/pages/${id}/revisions`);
+  return Array.isArray(res.data) ? res.data : [];
 }
 
 export async function restorePageRevision(id: string, version: number): Promise<PageEntity> {

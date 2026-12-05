@@ -63,7 +63,7 @@ export function PageRevisionsModal({ open, onOpenChange, page }: PageRevisionsMo
                 Revision History: {page.title}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Current Live Version: <span className="font-mono font-semibold text-primary">v{page.currentVersion}</span>
+                Current Live Version: <span className="font-mono font-semibold text-primary">v{page.version ?? page.currentVersion ?? 1}</span>
               </p>
             </div>
           </div>

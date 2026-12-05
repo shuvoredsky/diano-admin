@@ -238,7 +238,6 @@ export function PageFormModal({ open, onOpenChange, pageToEdit }: PageFormModalP
               >
                 <option value="DRAFT">Draft (Unpublished)</option>
                 <option value="PUBLISHED">Published (Visible to Storefront)</option>
-                <option value="ARCHIVED">Archived</option>
               </select>
             </div>
           </div>

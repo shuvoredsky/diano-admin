@@ -120,7 +120,7 @@ export function PagesTable({
                       </span>
                     </td>
                     <td className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
-                      v{p.currentVersion}
+                      v{p.version ?? p.currentVersion ?? 1}
                     </td>
                     <td className="px-4 py-3.5 text-muted-foreground whitespace-nowrap">
                       <DateText date={p.updatedAt} format="short" />
