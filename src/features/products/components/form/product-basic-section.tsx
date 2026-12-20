@@ -18,6 +18,7 @@ export function ProductBasicSection({ form }: ProductBasicSectionProps) {
     register,
     watch,
     setValue,
+    clearErrors,
     formState: { errors },
   } = form;
 
@@ -32,6 +33,9 @@ export function ProductBasicSection({ form }: ProductBasicSectionProps) {
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nameVal = e.target.value;
     setValue('name', nameVal, { shouldValidate: true, shouldDirty: true });
+    if (nameVal.trim().length >= 2) {
+      clearErrors('name');
+    }
     // If slug hasn't been custom modified yet or is empty, auto-generate slug
     const currentSlug = form.getValues('slug');
     if (!currentSlug || currentSlug === slugify(form.getValues('name') || '')) {
@@ -92,6 +96,9 @@ export function ProductBasicSection({ form }: ProductBasicSectionProps) {
         onChange={({ categoryId, subcategoryId }) => {
           setValue('categoryId', categoryId, { shouldValidate: true, shouldDirty: true });
           setValue('subcategoryId', subcategoryId, { shouldValidate: true, shouldDirty: true });
+          if (categoryId) {
+            clearErrors('categoryId');
+          }
         }}
       />
 
@@ -148,7 +155,12 @@ export function ProductBasicSection({ form }: ProductBasicSectionProps) {
       >
         <RichTextEditor
           value={description}
-          onChange={val => setValue('description', val, { shouldValidate: true, shouldDirty: true })}
+          onChange={val => {
+            setValue('description', val, { shouldValidate: true, shouldDirty: true });
+            if (val.trim().length >= 10) {
+              clearErrors('description');
+            }
+          }}
           minHeight="220px"
           placeholder="Describe your product thoroughly. Markdown formatting is supported..."
         />

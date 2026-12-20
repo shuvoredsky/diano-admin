@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import {
@@ -120,6 +120,7 @@ export function ProductForm({
     register,
     watch,
     setError,
+    clearErrors,
     formState: { isDirty, isSubmitting },
   } = form;
 
@@ -127,6 +128,15 @@ export function ProductForm({
   useDirtyFormGuard(isDirty && !isSubmitting);
 
   const status = watch('status');
+  const watchedCategoryId = watch('categoryId');
+
+  // Clear stale category banner error immediately once a category is selected
+  useEffect(() => {
+    if (watchedCategoryId && publishError?.toLowerCase().includes('category')) {
+      setPublishError(null);
+      clearErrors('categoryId');
+    }
+  }, [watchedCategoryId, publishError, clearErrors]);
 
   const uploadPendingImagesForProduct = async (
     productId: string,
@@ -199,6 +209,7 @@ export function ProductForm({
 
   const onSubmit = async (data: ProductFormData) => {
     setPublishError(null);
+    clearErrors();
 
     // Parse tags from comma separated input
     const parsedTags = data.tagsInput
